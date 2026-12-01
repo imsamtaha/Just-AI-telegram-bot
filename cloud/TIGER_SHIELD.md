@@ -41,3 +41,20 @@ update can leave `.justai-update.lock`; first verify no updater is running befor
 removing that file. Verify `/home`, `/atlas` and `/council_v3` after deployment.
 A successful source update is separate from live Telegram deployment, and Council
 research availability still depends on a configured evidence service.
+
+## Natural conversation update
+
+The shared OpenAI/Claude response policy now favors short, direct Telegram
+conversation, continuity from supplied private history, one essential follow-up
+at a time, and natural Lebanese Arabic. It avoids repetitive greetings and
+report-style formatting for everyday chat. Explicit formats and detailed tasks
+are still honored. The assistant stays honest about its AI identity, available
+memory and actual tool capabilities. This does not add human impersonation,
+artificial delays or claims of completed trades and deployments.
+
+AI connection failures use brief localized messages rather than asking customers
+to replace operator credentials. Operator diagnostics retain a status code without
+logging provider bodies or keys. The existing typing action remains enabled.
+Both providers share these instructions, but actual model wording depends on the
+configured model; unit tests do not independently measure conversational quality.
+Apply using the existing updater with `--deploy` from your linked tgcloud device.

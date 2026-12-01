@@ -4,7 +4,7 @@ import { requirePrivateLogin } from './access.js';
 import { parseCommand, toolArgument, arabicHelp, arabicReminderNotice } from './arabic.js';
 import { skills, aliases } from './skills.js';
 import { traderHelp } from './trader_skills.js';
-import { answer, AIError } from './ai.js';
+import { answer, AIError, conversationError } from './ai.js';
 import { runTool, toolCommands, toolHelp } from './tools.js';
 export async function send(api, chatId, text, extra={}) {
   let chunk='';
@@ -107,7 +107,8 @@ export function createHandler({api,store,fetch,config,now=Date.now}) {
           reply=await answer(fetch,arabic?{...config,systemPrompt:config.systemPrompt+'\nThe user selected an Arabic command: reply in Lebanese Arabic, unless a different translation target or register is explicitly requested.'}:config,context.history,context.notes,skills[aliases[command]],(aliases[command]?argument||'Ask for essential missing details.':text).slice(0,8000));
           if(privateChat){try{await store.turn(owner,text,reply);}catch{console.warn('Conversation could not be saved');}}
         }catch(error){
-          reply=error instanceof AIError?`AI service returned HTTP ${error.status}. ${error.status===401?'Replace the API key using local cloud configuration.':'Check model, account access, credits and service availability.'}`:'AI service is temporarily unreachable. Try again later.';
+          reply=conversationError(error,arabic||/[\u0600-\u06ff]/u.test(text));
+          console.warn(error instanceof AIError?'AI reply unavailable (HTTP '+error.status+')':'AI reply unavailable');
         }
       }
       await send(api,chatId,reply,replyMarkup?{reply_markup:replyMarkup}:{});
