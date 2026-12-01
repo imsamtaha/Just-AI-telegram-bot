@@ -19,3 +19,25 @@ Keep the other values intact. Generate the server-side configuration with
 `npx tgcloud push`. The default and examples now use Tiger Shield, but an
 existing `.env` value or generated private configuration overrides the default
 until regenerated. No schema migration is needed.
+
+## Apply the complete release in one command
+
+From an up-to-date checkout of `codex/aws-continuous-reminders`:
+
+```bash
+node cloud/scripts/update.mjs ~/JustAI_chatbot --deploy
+```
+
+The updater validates the existing known handlers/schema before changing files,
+stages AI configuration privately, updates shared code and the Tiger Shield URL,
+and regenerates private configuration while retaining all other `.env` values.
+It never reads or changes `.tgcloud`, never migrates the database and never prints
+credentials. A staging failure restores prior file contents. The `--deploy` flag
+runs the locally installed tgcloud CLI to push and synchronize the webhook.
+Without that flag it stages the update and deploys nothing.
+
+If schema/handler contents differ, it stops for a manual merge. An interrupted
+update can leave `.justai-update.lock`; first verify no updater is running before
+removing that file. Verify `/home`, `/atlas` and `/council_v3` after deployment.
+A successful source update is separate from live Telegram deployment, and Council
+research availability still depends on a configured evidence service.
