@@ -1,6 +1,6 @@
 # Council v3 research status
 
-The Special Edition shared core supports `/council_v3`, `/v3`, `/مجلس_٣` and `/مجلس_3`, plus a Council v3 edition button. Private-chat login remains required. Arabic responses use Lebanese wording.
+The Special Edition shared core supports `/council_v3`, `/v3`, `/مجلس_٣` and `/مجلس_3`, plus a Council v3 edition button. The bot verifies the Telegram sender in a private chat. Arabic responses use Lebanese wording.
 
 This evidence viewer cannot activate trading, change Council weights or place orders. The separate `imsamtaha/Trading-ai` research evaluator must establish out-of-sample edge after costs; no model is promoted by this change.
 

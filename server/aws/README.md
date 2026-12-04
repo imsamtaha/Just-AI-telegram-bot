@@ -96,12 +96,12 @@ In Telegram, open @JustAI_chatbot, log in, and send:
 ```
 
 Send nothing else: the reminder should arrive around a minute later, while your
-login session is active. Close SSH and repeat. Reboot the instance and verify
+reminder session is active. Close SSH and repeat. Reboot the instance and verify
 pending reminders survive. Arabic `/ذكرني ١د جرّب تذكير AWS` also works.
 
 The worker checks every five seconds. Network outages, rate limits and an
-in-progress request can delay delivery; it is not an exact-time SLA. Logout or
-session expiry pauses delivery until the customer logs in again. Ambiguous
+in-progress request can delay delivery; it is not an exact-time SLA. A paused or
+expired reminder session resumes when the user sends another private message. Ambiguous
 sends are marked uncertain to avoid blind duplicates. See ../README.md for
 storage, failed-send statuses, backups, updates and rollback.
 

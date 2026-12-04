@@ -46,7 +46,7 @@ test('memory scopes, skills, and clearing',async()=>{
   assert.deepEqual(h.request().messages.slice(0,2),[{role:'user',content:'Hello'},{role:'assistant',content:'AI reply'}]);
   assert.match(h.request().system,/Arabic/);
   await h.message('/memory',2);assert.match(h.sent.at(-1).text,/No saved/);
-  await h.message('/memory',1,'group');assert.match(h.sent.at(-1).text,/privately/);
+  await h.message('/memory',1,'group');assert.match(h.sent.at(-1).text,/private chat/);
   await h.message('/forget');assert.equal(h.contexts.has('1'),false);
 });
 test('utility commands work without AI',async()=>{

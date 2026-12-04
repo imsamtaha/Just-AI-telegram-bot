@@ -2,7 +2,7 @@
 
 This runs the same JavaScript Special Edition core as the tgcloud bot, using
 Node 24, local persistent SQLite and Telegram long polling. It does not downgrade
-to the separate Python bot. Bilingual menus, consumer login, Lebanese Arabic,
+to the separate Python bot. Bilingual menus, private-chat identity, Lebanese Arabic,
 Trader analysis modes, market/creative tools and AI briefings are retained.
 
 The background worker checks due reminders every five seconds without another
@@ -68,15 +68,15 @@ rather than ignoring a restart loop.
 
 ## Verify end to end
 
-1. Open @JustAI_chatbot. `/start`, choose Arabic/English, then log in.
+1. Open @JustAI_chatbot and use `/start` to choose Arabic or English.
 2. Send a normal AI message and test `/home` and `/calc 2+2`.
 3. Send `/followup 1m Test automatic reminder` (or `/ذكرني ١د جرّب التذكير`).
 4. Send **nothing else**. The reminder should arrive around a minute later.
 5. Disconnect SSH; repeat to verify the VM is serving it independently.
 6. Reboot the VM and verify the container restarts and pending reminders persist.
 
-Sessions last 30 days. Logout/expiry pauses automatic reminders until the user
-logs in again; overdue reminders can then be delivered. Cancel with `/cancel`
+Reminder sessions last 30 days. If the session expires or was paused with
+`/logout`, sending a new private message resumes delivery of overdue reminders. Cancel with `/cancel`
 or `/الغاء`. Actual delivery is not guaranteed if Telegram blocks the bot.
 
 ## Delivery semantics
