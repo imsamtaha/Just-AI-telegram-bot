@@ -13,10 +13,21 @@ const languageKeyboard = {
   ]],
 };
 
+function isPrivateSender(chat, from) {
+  return chat?.type === 'private' && Number.isSafeInteger(from?.id) &&
+    from.id > 0 && from.id === chat.id && !from.is_bot;
+}
+
+export function topicParams(message) {
+  const thread = message.message_thread_id;
+  return message.is_topic_message && Number.isSafeInteger(thread) && thread > 0
+    ? {message_thread_id:thread} : {};
+}
+
 export async function requirePrivateChat({message,command,arabic,api,store,now}) {
   const chatId = message.chat.id;
   const say = (en,ar,reply_markup) => api.sendMessage({
-    chat_id:chatId,text:arabic?ar:en,...(reply_markup?{reply_markup}:{}),
+    chat_id:chatId,...topicParams(message),text:arabic?ar:en,...(reply_markup?{reply_markup}:{}),
   });
   if(message.chat.type !== 'private'){
     await say('Open Just AI in a private chat to get started.',
@@ -24,13 +35,12 @@ export async function requirePrivateChat({message,command,arabic,api,store,now})
       {inline_keyboard:[[{text:arabic?'افتح محادثة خاصة':'Open private chat',url:BOT_URL}]]});
     return false;
   }
-  const userId = message.from?.id;
-  if(!Number.isSafeInteger(userId) || userId <= 0 || userId !== chatId || message.from.is_bot){
+  if(!isPrivateSender(message.chat,message.from)){
     await say('Your Telegram identity could not be verified. Open the bot directly and try again.',
       'ما قدرنا نتأكّد من هويتك على تلغرام. افتح البوت مباشرة وجرّب من جديد.');
     return false;
   }
-  const owner = String(userId);
+  const owner = String(message.from.id);
   if(command === '/privacy'){
     await say(privacyText.en,privacyText.ar,languageKeyboard);
     return false;
@@ -48,15 +58,15 @@ export async function requirePrivateChat({message,command,arabic,api,store,now})
   return true;
 }
 export function createCallbackHandler({api,handleMessage}) {
-  return async function(query,ctx={}){
-    const commands={...editionActions,justai_language_ar:'/مساعدة',justai_language_en:'/help',justai_login:'/home',justai_login_ar:'/الرئيسية',ed_logout:'/logout',ed_logout_ar:'/خروج',justai_privacy:'/privacy',justai_privacy_ar:'/خصوصية'};
-    const text=commands[query.data];
-    if(!query.id)return;
-    if(!text){await api.answerCallbackQuery({callback_query_id:query.id});return;}
-    if(!ctx.update?.update_id||query.message?.chat?.type!=='private'||query.from?.id!==query.message.chat.id||query.from?.is_bot){
-      await api.answerCallbackQuery({callback_query_id:query.id,text:'Open the bot in a private chat.',show_alert:true});return;
-    }
+  const commands={...editionActions,justai_language_ar:'/مساعدة',justai_language_en:'/help',justai_login:'/home',justai_login_ar:'/الرئيسية',ed_logout:'/logout',ed_logout_ar:'/خروج',justai_privacy:'/privacy',justai_privacy_ar:'/خصوصية'};
+  return async function(query){
+    if(typeof query.id !== 'string' || !query.id)return;
     await api.answerCallbackQuery({callback_query_id:query.id});
-    await handleMessage({message_id:query.message.message_id,chat:query.message.chat,from:query.from,text},ctx);
+    const {message,from,data}=query;
+    if(typeof data !== 'string' || !Object.hasOwn(commands,data) ||
+      !isPrivateSender(message?.chat,from) || !Number.isSafeInteger(message.message_id) || message.message_id <= 0)return;
+
+    // The trusted callback payload carries its own unique ID and sender.
+    await handleMessage({...message,from,text:commands[data]},{callbackId:query.id});
   };
 }

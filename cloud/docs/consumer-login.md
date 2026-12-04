@@ -25,6 +25,7 @@ then run `npx tgcloud push` and `npx tgcloud webhook`. Keep the existing configu
 and `justai_sessions` table. The update adds no migrations. For the native
 deployment, rebuild and restart the bot from the same revision.
 
-Verify `/start` and a normal message in a private chat, then verify that a
-second Telegram account has its own saved notes and that a group only receives
-the private-chat link.
+Verify `/start`, a normal message, and a button from the home menu in a private
+chat. If private topics are enabled, verify that a menu button replies in the
+same topic. Check that a second Telegram account has its own saved notes and
+that a group command only receives the private-chat link.
