@@ -72,13 +72,34 @@ test('old sign-in commands and buttons go straight to the correct home',async()=
   assert.equal(h.messages.length,2);
 });
 
-test('forged, group, contextless and unknown callbacks cannot access owner data',async()=>{
+test('private topic buttons work without an update envelope and reply in the topic',async()=>{
+  const h=harness(),callback=createCallbackHandler({api:h.api,handleMessage:h.handler});
+  const topic={message_thread_id:13,is_topic_message:true};
+  const start={...h.message('/start',7),...topic};
+  await h.handler(start);
+  assert.equal(h.messages.at(-1).message_thread_id,13);
+  const message={message_id:start.message_id,chat:start.chat,...topic};
+  const studio={id:'studio',data:'ed_studio',from:start.from,message};
+  await callback(studio);
+  assert.match(h.messages.at(-1).text,/JUST AI STUDIO/);
+  assert.equal(h.messages.at(-1).message_thread_id,13);
+  assert.deepEqual(h.acks.at(-1),{callback_query_id:'studio'});
+
+  await callback(studio,{update:{update_id:100}});
+  assert.equal(h.messages.length,2);
+  await callback({...studio,id:'privacy',data:'justai_privacy'});
+  assert.match(h.messages.at(-1).text,/private one-to-one/);
+  assert.equal(h.messages.at(-1).message_thread_id,13);
+});
+
+test('forged, group, inline and unknown callbacks cannot access owner data',async()=>{
   const h=harness(),callback=createCallbackHandler({api:h.api,handleMessage:h.handler});
   const q={id:'q',data:'ed_memory',from:{id:7},message:{message_id:40,chat:{id:8,type:'private'}}};
   await callback(q,{update:{update_id:100}});
   await callback({...q,message:{message_id:40,chat:{id:7,type:'group'}}},{update:{update_id:101}});
-  await callback({...q,message:{message_id:40,chat:{id:7,type:'private'}}});
-  await callback({...q,data:'unknown'},{update:{update_id:102}});
+  await callback({...q,message:undefined,inline_message_id:'inline'});
+  await callback({...q,data:'__proto__',message:{message_id:40,chat:{id:7,type:'private'}}});
+  assert.ok(h.acks.every(ack=>Object.keys(ack).length===1));
   assert.equal(h.sessions.size,0);
   assert.equal(h.privateReads(),0);
 });
