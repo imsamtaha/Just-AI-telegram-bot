@@ -5,7 +5,7 @@ const destinations={
   brief:['/brief BTC-USD 1h','/موجز BTC-USD 1h'],trader:['/trader','/متداول'],
   studio:['/studio','/استوديو'],workspace:['/workspace','/مساحتي'],atlas:['/atlas','/اطلس'],
   memory:['/memory','/ذاكرة'],followups:['/followups','/متابعات'],
-  help:['/help','/مساعدة'],privacy:['/privacy','/خصوصية'],logout:['/logout','/خروج'],
+  help:['/help','/مساعدة'],privacy:['/privacy','/خصوصية'],
   writer:['/writer','/كاتب'],designer:['/designer','/مصمم'],translate:['/translate','/ترجم'],plan:['/plan','/خطة'],
 };
 export const editionActions=Object.freeze(Object.fromEntries(Object.entries(destinations).flatMap(([name,[en,ar]])=>[
@@ -24,19 +24,19 @@ export function editionPanel(kind,arabic=false,{name='',notes=0,followups=0,auto
   }else if(kind==='workspace'){
     text=arabic?`مساحتك الخاصة\nالملاحظات المحفوظة: ${notes}\nالمتابعات المعلّقة: ${followups}\nالمتابعات بتنراجع وقت تبعت رسالة جديدة، مش وإنت غايب.`:
       `YOUR PRIVATE WORKSPACE\nSaved notes: ${notes}\nPending follow-ups: ${followups}\nFollow-ups are checked when you next message, not while idle.`;
-    if(automaticReminders)text=arabic?`مساحتك الخاصة\nالملاحظات المحفوظة: ${notes}\nالمتابعات المعلّقة: ${followups}\nالتذكير تلقائي والخدمة شغّالة؛ تسجيل الخروج بيوقّفه مؤقتاً.`:`YOUR PRIVATE WORKSPACE\nSaved notes: ${notes}\nPending follow-ups: ${followups}\nAutomatic reminders active while the service runs; logout pauses delivery.`;
+    if(automaticReminders)text=arabic?`مساحتك الخاصة\nالملاحظات المحفوظة: ${notes}\nالمتابعات المعلّقة: ${followups}\nالتذكير تلقائي والخدمة شغّالة. إذا انتهت جلسة التذكيرات، ابعت رسالة جديدة لتكفّي.`:`YOUR PRIVATE WORKSPACE\nSaved notes: ${notes}\nPending follow-ups: ${followups}\nAutomatic reminders run while the service is active. If your reminder session expires, send a new message to resume.`;
     rows=[[b('memory','My notes','ملاحظاتي'),b('followups','My follow-ups','متابعاتي')],
-      [b('privacy','Privacy','الخصوصية'),b('logout','Log out','خروج')],[b('home','Back to home','الرئيسية')]];
+      [b('privacy','Privacy','الخصوصية')],[b('home','Back to home','الرئيسية')]];
   }else{
     const greeting=name?(arabic?`أهلا ${name}!`:`Welcome, ${name}!`):(arabic?'أهلا فيك!':'Welcome!');
     text=`${EDITION_NAME}\n\n${greeting}\n`+(arabic?
-      'مساحة خاصة للتفكير، الإبداع وتحليل السوق. اختار شو بدّك تعمل هلّق.\nمكتب السوق بيعرض بيانات كريبتو من Coinbase. الموجز الذكي بيستعمل مزوّد AI تبع البوت؛ ما في تنفيذ صفقات.':
-      'Your private space to think, create, and understand markets. Choose your next step.\nMarket desk uses Coinbase crypto data. AI briefing uses the bot’s configured AI provider; no orders are executed.');
+      'مساحة خاصة للتفكير، الإبداع وتحليل السوق. اختار شو بدّك تعمل هلّق.\nمكتب السوق بيعرض بيانات كريبتو من Coinbase. المحادثات والموجز الذكي بيستعملوا مزوّد AI تبع البوت؛ ما في تنفيذ صفقات.':
+      'Your private space to think, create, and understand markets. Choose your next step.\nMarket desk uses Coinbase crypto data. Chat and AI briefings use the bot’s configured AI provider; no orders are executed.');
     rows=[[b('desk','Market desk · BTC','مكتب السوق · BTC'),b('brief','AI briefing · BTC','موجز ذكي · BTC')],
       [b('council','Council v3 · Research','مجلس v3 · بحث')],
       [b('trader','Trading skills','مهارات التداول'),b('studio','Creative studio','استوديو الإبداع')],
       [b('workspace','My workspace','مساحتي'),b('atlas','Tiger Shield','درع النمر')],languageRow,
-      [b('help','All commands','كل الأوامر'),b('logout','Log out','خروج')]];
+      [b('help','All commands','كل الأوامر'),b('privacy','Privacy','الخصوصية')]];
   }
   return {text,reply_markup:{inline_keyboard:rows}};
 }

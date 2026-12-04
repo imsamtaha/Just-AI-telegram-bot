@@ -1,6 +1,6 @@
 import { councilV3Status } from './council_v3.js';
 import { editionPanel, marketSnapshot, BRIEF_INSTRUCTION, briefKeyboard } from './edition.js';
-import { requirePrivateLogin } from './access.js';
+import { requirePrivateChat } from './access.js';
 import { parseCommand, toolArgument, arabicHelp, arabicReminderNotice } from './arabic.js';
 import { skills, aliases } from './skills.js';
 import { traderHelp } from './trader_skills.js';
@@ -12,10 +12,10 @@ export async function send(api, chatId, text, extra={}) {
   if(chunk)await api.sendMessage({chat_id:chatId,text:chunk,...extra});
 }
 const reminderNotice='Cloud reminders are checked when you next message this bot, not at an unattended scheduled time.';
-const help='/council_v3 — v3 research status (no live activation)\n/home — ATLAS Special Edition\n/desk BTC-USD 1h — sourced market snapshot\n/brief BTC-USD 1h — AI explanation of snapshot\n/workspace — private workspace\n/studio — creative skills\n/login — log in privately\n/logout — end bot session\n/privacy — data privacy\n/trader — imported trader skill pack\n/skills — AI skills\n/plugins — utilities\n/tradingtools — trading tools\n/remember <fact>\n/memory\n/forget\n/followup 30m <text>\n/followups\n/cancel <id>\n/atlas\nPrivate chats retain six turns and 20 notes in cloud storage; context is sent to your AI provider.\n'+reminderNotice;
+const help='/council_v3 — v3 research status (no live activation)\n/home — ATLAS Special Edition\n/desk BTC-USD 1h — sourced market snapshot\n/brief BTC-USD 1h — AI explanation of snapshot\n/workspace — private workspace\n/studio — creative skills\n/privacy — data privacy\n/trader — imported trader skill pack\n/skills — AI skills\n/plugins — utilities\n/tradingtools — trading tools\n/remember <fact>\n/memory\n/forget\n/followup 30m <text>\n/followups\n/cancel <id>\n/atlas\nPrivate chats retain six turns and 20 notes in cloud storage; context is sent to your AI provider.\n'+reminderNotice;
 export function createHandler({api,store,fetch,config,now=Date.now}) {
-  const reminderNoticeText=config.automaticReminders?'Automatic reminders are checked every five seconds while the VM service runs; logged-out/expired sessions pause delivery.':reminderNotice;
-  const reminderNoticeArabic=config.automaticReminders?'المتابعة رح تنبعت تلقائياً وقت يحين موعدها والخدمة شغّالة. تسجيل الخروج أو انتهاء الجلسة بيوقّف الإرسال لحدّ ما تسجّل دخول من جديد.':arabicReminderNotice;
+  const reminderNoticeText=config.automaticReminders?'Automatic reminders are checked every five seconds while the service runs. After your reminder session expires, send a new message to resume.':reminderNotice;
+  const reminderNoticeArabic=config.automaticReminders?'التذكير بينبعت تلقائياً والخدمة شغّالة. إذا انتهت جلسة التذكيرات، ابعت رسالة جديدة لتكفّي.':arabicReminderNotice;
   const localizedHelp=(group='help')=>arabicHelp(group,!!config.automaticReminders);
   return async function(message,ctx={}){
     if(typeof message.text!=='string'||!message.text.trim()||!message.chat?.id)return;
@@ -30,10 +30,11 @@ export function createHandler({api,store,fetch,config,now=Date.now}) {
     try {
       if(await store.seen(id))return;
       const [,raw,originalArgument='']=text.match(/^(\S+)(?:\s+([\s\S]*))?$/);
-      const {command,arabic}=parseCommand(raw);
+      const {command,arabic:arabicCommand}=parseCommand(raw);
+      const arabic=arabicCommand || (command==='/start' && /^ar(?:-|$)/i.test(message.from?.language_code ?? ''));
       const argument=toolArgument(command,originalArgument);
       const local=(en,ar)=>arabic?ar:en;
-      if(!await requirePrivateLogin({message,command,arabic,api,store,now:now()})){
+      if(!await requirePrivateChat({message,command,arabic,api,store,now:now()})){
         await store.mark(id,owner);return;
       }
       const privateChat=message.chat.type==='private';
@@ -81,7 +82,7 @@ export function createHandler({api,store,fetch,config,now=Date.now}) {
       else if(command==='/skills')reply=arabic?localizedHelp('skills'):Object.entries(skills).map(([k,v])=>`/${k} — ${v.name}`).join('\n');
       else if(['/plugins','/tradingtools'].includes(command))reply=arabic?localizedHelp('tools'):toolHelp;
       else if(command==='/atlas'){
-        await send(api,chatId,local('Open ATLAS Tiger Shield. Its own sign-in requirements apply.','فيك تفتح لوحة ATLAS Tiger Shield من هالزر. تسجيل الدخول والصلاحيات تبعها بيضلّوا مطلوبين.'),{reply_markup:{inline_keyboard:[[{text:local('Open Tiger Shield','افتح درع النمر'),url:config.atlasDashboardUrl||'https://atlas-tiger-shield-command-center.imsamtaha-ai.chatgpt.site/'}]]}});
+        await send(api,chatId,local('Open the ATLAS Tiger Shield dashboard.','فيك تفتح لوحة ATLAS Tiger Shield من هالزر.'),{reply_markup:{inline_keyboard:[[{text:local('Open Tiger Shield','افتح درع النمر'),url:config.atlasDashboardUrl||'https://atlas-tiger-shield-command-center.imsamtaha-ai.chatgpt.site/'}]]}});
         await store.mark(id,owner);return;
       }
       else if(toolCommands.has(command))reply=await runTool(command,argument,fetch,now());
