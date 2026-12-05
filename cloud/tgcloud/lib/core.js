@@ -1,38 +1,44 @@
-import { editionPanel, marketSnapshot, BRIEF_INSTRUCTION, briefKeyboard } from './edition.js';
-import { requirePrivateLogin } from './access.js';
+import { councilV3Status } from './council_v3.js';
+import { editionPanel, marketSnapshot, BRIEF_INSTRUCTION, briefKeyboard, commandKeyboard } from './edition.js';
+import { requirePrivateChat, topicParams } from './access.js';
 import { parseCommand, toolArgument, arabicHelp, arabicReminderNotice } from './arabic.js';
 import { skills, aliases } from './skills.js';
 import { traderHelp } from './trader_skills.js';
-import { answer, AIError } from './ai.js';
+import { answer, AIError, conversationError } from './ai.js';
 import { runTool, toolCommands, toolHelp } from './tools.js';
 export async function send(api, chatId, text, extra={}) {
+  const {reply_markup,...messageParams}=extra;
   let chunk='';
-  for(const c of text){if(chunk.length+c.length>4096){await api.sendMessage({chat_id:chatId,text:chunk});chunk='';}chunk+=c;}
-  if(chunk)await api.sendMessage({chat_id:chatId,text:chunk,...extra});
+  for(const c of text){if(chunk.length+c.length>4096){await api.sendMessage({chat_id:chatId,text:chunk,...messageParams});chunk='';}chunk+=c;}
+  if(chunk)await api.sendMessage({chat_id:chatId,text:chunk,...messageParams,...(reply_markup?{reply_markup}:{})});
 }
 const reminderNotice='Cloud reminders are checked when you next message this bot, not at an unattended scheduled time.';
-const help='/home — ATLAS Special Edition\n/desk BTC-USD 1h — sourced market snapshot\n/brief BTC-USD 1h — AI explanation of snapshot\n/workspace — private workspace\n/studio — creative skills\n/login — log in privately\n/logout — end bot session\n/privacy — data privacy\n/trader — imported trader skill pack\n/skills — AI skills\n/plugins — utilities\n/tradingtools — trading tools\n/remember <fact>\n/memory\n/forget\n/followup 30m <text>\n/followups\n/cancel <id>\n/atlas\nPrivate chats retain six turns and 20 notes in cloud storage; context is sent to your AI provider.\n'+reminderNotice;
+const help='/council_v3 — v3 research status (no live activation)\n/home — ATLAS Special Edition\n/menu — show quick command buttons\n/desk BTC-USD 1h — sourced market snapshot\n/brief BTC-USD 1h — AI explanation of snapshot\n/workspace — private workspace\n/studio — creative skills\n/privacy — data privacy\n/trader — imported trader skill pack\n/skills — AI skills\n/plugins — utilities\n/tradingtools — trading tools\n/remember <fact>\n/memory\n/forget\n/followup 30m <text>\n/followups\n/cancel <id>\n/atlas\nPrivate chats retain six turns and 20 notes in cloud storage; context is sent to your AI provider.\n'+reminderNotice;
 export function createHandler({api,store,fetch,config,now=Date.now}) {
-  const reminderNoticeText=config.automaticReminders?'Automatic reminders are checked every five seconds while the VM service runs; logged-out/expired sessions pause delivery.':reminderNotice;
-  const reminderNoticeArabic=config.automaticReminders?'المتابعة رح تنبعت تلقائياً وقت يحين موعدها والخدمة شغّالة. تسجيل الخروج أو انتهاء الجلسة بيوقّف الإرسال لحدّ ما تسجّل دخول من جديد.':arabicReminderNotice;
+  const reminderNoticeText=config.automaticReminders?'Automatic reminders are checked every five seconds while the service runs. After your reminder session expires, send a new message to resume.':reminderNotice;
+  const reminderNoticeArabic=config.automaticReminders?'التذكير بينبعت تلقائياً والخدمة شغّالة. إذا انتهت جلسة التذكيرات، ابعت رسالة جديدة لتكفّي.':arabicReminderNotice;
   const localizedHelp=(group='help')=>arabicHelp(group,!!config.automaticReminders);
   return async function(message,ctx={}){
     if(typeof message.text!=='string'||!message.text.trim()||!message.chat?.id)return;
     const chatId=message.chat.id,owner=String(chatId),text=message.text.trim();
-    const event=ctx.update?.update_id ?? message.message_id;
+    const event=ctx.callbackId === undefined ? (ctx.update?.update_id ?? message.message_id) : `callback:${ctx.callbackId}`;
     if(event===undefined)throw new Error('Update or message ID required');
     const id=`${owner}:${event}`,token=id+':'+now();
+    const topic=topicParams(message);
+    const respond=(text,reply_markup)=>send(api,chatId,text,{...topic,reply_markup});
+    const typing=async()=>{try{await api.sendChatAction({chat_id:chatId,...topic,action:'typing'});}catch{}};
     if(await store.seen(id))return;
     if(!await store.lock(owner,token,now())){
-      await send(api,chatId,'I am still processing your previous message. Please resend this request shortly.');return;
+      await respond('I am still processing your previous message. Please resend this request shortly.');return;
     }
     try {
       if(await store.seen(id))return;
       const [,raw,originalArgument='']=text.match(/^(\S+)(?:\s+([\s\S]*))?$/);
-      const {command,arabic}=parseCommand(raw);
+      const {command,arabic:arabicCommand}=parseCommand(raw);
+      const arabic=arabicCommand || (['/start','/menu'].includes(command) && /^ar(?:-|$)/i.test(message.from?.language_code ?? ''));
       const argument=toolArgument(command,originalArgument);
       const local=(en,ar)=>arabic?ar:en;
-      if(!await requirePrivateLogin({message,command,arabic,api,store,now:now()})){
+      if(!await requirePrivateChat({message,command,arabic,api,store,now:now()})){
         await store.mark(id,owner);return;
       }
       const privateChat=message.chat.type==='private';
@@ -43,6 +49,19 @@ export function createHandler({api,store,fetch,config,now=Date.now}) {
           catch {await store.failed(owner,r.id);}
         }
       }
+      if (command==='/start' || command==='/menu') {
+        try {
+          await respond(local('Tap a command below or type a message.',
+            'اختار أمر من تحت أو ابعت رسالتك.'),commandKeyboard(arabic));
+        } catch (error) {
+          if (command==='/menu') throw error;
+          console.warn('Telegram reply keyboard could not be shown');
+        }
+        if (command==='/menu') {
+          await store.mark(id,owner);
+          return;
+        }
+      }
       let reply,replyMarkup;
       if(['/start','/home','/edition','/studio','/workspace'].includes(command)){
         const kind=command==='/studio'?'studio':command==='/workspace'?'workspace':'home';
@@ -51,13 +70,16 @@ export function createHandler({api,store,fetch,config,now=Date.now}) {
         const panel=editionPanel(kind,arabic,{...counts,automaticReminders:!!config.automaticReminders,name:typeof message.from.first_name==='string'?message.from.first_name.slice(0,40):''});
         reply=panel.text;replyMarkup=panel.reply_markup;
       }
+      else if(['/council_v3','/v3'].includes(command)){
+        reply=await councilV3Status(fetch,config,arabic);
+      }
       else if(['/desk','/brief'].includes(command)){
-        try{await api.sendChatAction({chat_id:chatId,action:'typing'});}catch{}
+        await typing();
         const snapshot=await marketSnapshot(argument,fetch,now(),arabic);
         reply=snapshot.text;replyMarkup=briefKeyboard(arabic);
         if(command==='/brief'&&snapshot.ok){
           const context=await store.context(owner);
-          try{await api.sendChatAction({chat_id:chatId,action:'typing'});}catch{}
+          await typing();
           try{
             const briefing=await answer(fetch,arabic?{...config,systemPrompt:config.systemPrompt+'\nReply in Lebanese Arabic.'}:config,
               [],context.notes,BRIEF_INSTRUCTION,snapshot.text);
@@ -77,7 +99,7 @@ export function createHandler({api,store,fetch,config,now=Date.now}) {
       else if(command==='/skills')reply=arabic?localizedHelp('skills'):Object.entries(skills).map(([k,v])=>`/${k} — ${v.name}`).join('\n');
       else if(['/plugins','/tradingtools'].includes(command))reply=arabic?localizedHelp('tools'):toolHelp;
       else if(command==='/atlas'){
-        await send(api,chatId,local('Open the ATLAS dashboard. Its own sign-in requirements apply.','فيك تفتح لوحة ATLAS من هالزر. تسجيل الدخول والصلاحيات تبعها بيضلّوا مطلوبين.'),{reply_markup:{inline_keyboard:[[{text:local('Open ATLAS dashboard','افتح لوحة ATLAS'),url:config.atlasDashboardUrl||'https://justai-atlas.online/'}]]}});
+        await respond(local('Open the ATLAS Tiger Shield dashboard.','فيك تفتح لوحة ATLAS Tiger Shield من هالزر.'),{inline_keyboard:[[{text:local('Open Tiger Shield','افتح درع النمر'),url:config.atlasDashboardUrl||'https://atlas-tiger-shield-command-center.imsamtaha-ai.chatgpt.site/'}]]});
         await store.mark(id,owner);return;
       }
       else if(toolCommands.has(command))reply=await runTool(command,argument,fetch,now());
@@ -98,15 +120,16 @@ export function createHandler({api,store,fetch,config,now=Date.now}) {
         }
       }else{
         const context=privateChat?await store.context(owner):{history:[],notes:[]};
-        try{await api.sendChatAction({chat_id:chatId,action:'typing'});}catch{}
+        await typing();
         try{
           reply=await answer(fetch,arabic?{...config,systemPrompt:config.systemPrompt+'\nThe user selected an Arabic command: reply in Lebanese Arabic, unless a different translation target or register is explicitly requested.'}:config,context.history,context.notes,skills[aliases[command]],(aliases[command]?argument||'Ask for essential missing details.':text).slice(0,8000));
           if(privateChat){try{await store.turn(owner,text,reply);}catch{console.warn('Conversation could not be saved');}}
         }catch(error){
-          reply=error instanceof AIError?`AI service returned HTTP ${error.status}. ${error.status===401?'Replace the API key using local cloud configuration.':'Check model, account access, credits and service availability.'}`:'AI service is temporarily unreachable. Try again later.';
+          reply=conversationError(error,arabic||/[\u0600-\u06ff]/u.test(text));
+          console.warn(error instanceof AIError?'AI reply unavailable (HTTP '+error.status+')':'AI reply unavailable');
         }
       }
-      await send(api,chatId,reply,replyMarkup?{reply_markup:replyMarkup}:{});
+      await respond(reply,replyMarkup);
       await store.mark(id,owner);
     }finally{await store.unlock(owner,token);}
   };
