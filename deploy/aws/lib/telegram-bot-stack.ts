@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { CfnOutput, CfnParameter, RemovalPolicy, Stack, StackProps } from "aws-cdk-lib";
+import { CfnOutput, CfnParameter, Duration, RemovalPolicy, Stack, StackProps } from "aws-cdk-lib";
 import * as ec2 from "aws-cdk-lib/aws-ec2";
 import * as ecrAssets from "aws-cdk-lib/aws-ecr-assets";
 import * as ecs from "aws-cdk-lib/aws-ecs";
@@ -12,7 +13,9 @@ import { Construct } from "constructs";
 export const STACK_NAME = "just-ai-telegram-aws";
 const SOURCE_REPOSITORY = "https://github.com/imsamtaha/Just-AI-telegram-bot";
 const BOT_UID = "10001";
-const DATA_PATH = "/app/data";
+const DATA_PATH = "/data";
+const PROJECT_ROOT = resolve(__dirname, "../..");
+const { commit: BOT_RELEASE } = JSON.parse(readFileSync(resolve(PROJECT_ROOT, "bot-release.json"), "utf8"));
 
 interface TelegramBotStackProps extends StackProps {
   readonly gitCommit?: string;
@@ -114,14 +117,16 @@ export class TelegramBotStack extends Stack {
       removalPolicy: RemovalPolicy.RETAIN,
     });
     const image = new ecrAssets.DockerImageAsset(this, "BotImage", {
-      directory: resolve(__dirname, "../../../.."),
+      directory: resolve(PROJECT_ROOT, "bot-source"),
+      file: "server/Dockerfile",
       platform: ecrAssets.Platform.LINUX_AMD64,
     });
     const container = task.addContainer("TelegramBot", {
       image: ecs.ContainerImage.fromDockerImageAsset(image),
-      command: ["python", "bot.py"],
+      command: ["node", "server/bot.mjs"],
       user: `${BOT_UID}:${BOT_UID}`,
       readonlyRootFilesystem: true,
+      stopTimeout: Duration.seconds(120),
       environment: {
         AI_PROVIDER: "openai",
         OPENAI_MODEL: model.valueAsString,
@@ -157,6 +162,8 @@ export class TelegramBotStack extends Stack {
       SourceCommitUrl: props.gitCommit ? `${SOURCE_REPOSITORY}/commit/${props.gitCommit}` : "unrecorded",
       DeploymentMethod: props.deploymentRunUrl ? "GitHub Actions" : "manual",
       DeploymentRunUrl: props.deploymentRunUrl ?? "not-applicable",
+      BotSourceCommit: BOT_RELEASE,
+      BotSourceCommitUrl: `${SOURCE_REPOSITORY}/commit/${BOT_RELEASE}`,
       BotTaskDefinitionArn: task.taskDefinitionArn,
       BotContainerImage: image.imageUri,
       BotClusterName: cluster.clusterName,

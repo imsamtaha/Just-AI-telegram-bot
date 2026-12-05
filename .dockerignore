@@ -8,6 +8,3 @@ data
 *.sqlite3*
 *.db
 *.log
-
-deploy
-.github

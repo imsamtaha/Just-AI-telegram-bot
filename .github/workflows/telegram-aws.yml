@@ -17,13 +17,14 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt && python -m pytest -q
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
           cache-dependency-path: deploy/aws/package-lock.json
       - working-directory: deploy/aws
@@ -57,9 +58,10 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
           cache-dependency-path: deploy/aws/package-lock.json
       - name: Validate production configuration
@@ -90,13 +92,14 @@ jobs:
       - name: Verify deployed source and running service
         run: |
           outputs=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query 'Stacks[0].Outputs' --output json)
+          bot_commit=$(jq -er '.commit' bot-release.json)
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
           jq -e --arg repo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --arg commit "$GITHUB_SHA" \
-            --arg branch "$GITHUB_REF_NAME" --arg run "$run_url" '
+            --arg branch "$GITHUB_REF_NAME" --arg run "$run_url" --arg bot "$bot_commit" '
               map({key: .OutputKey, value: .OutputValue}) | from_entries |
               .SourceRepository == $repo and .SourceCommit == $commit and
               .SourceCommitUrl == ($repo + "/commit/" + $commit) and .SourceBranch == $branch and
-              .DeploymentMethod == "GitHub Actions" and .DeploymentRunUrl == $run
+              .DeploymentMethod == "GitHub Actions" and .DeploymentRunUrl == $run and .BotSourceCommit == $bot
             ' <<< "$outputs"
           cluster=$(jq -er '.[] | select(.OutputKey == "BotClusterName").OutputValue' <<< "$outputs")
           service=$(jq -er '.[] | select(.OutputKey == "BotServiceName").OutputValue' <<< "$outputs")

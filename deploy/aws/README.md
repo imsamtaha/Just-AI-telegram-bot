@@ -2,11 +2,13 @@
 
 The CDK stack deploys one Telegram poller on ECS Fargate in Frankfurt (`eu-central-1`). The task has outbound internet access and no inbound rules. An encrypted EFS access point retains SQLite when ECS replaces the task. Fargate, the public IPv4 address, EFS, backups, logs, ECR, and OpenAI usage can incur charges.
 
+The container uses the Special Edition runtime pinned in `bot-release.json`. The build stages that release and selects SQLite's rollback journal for EFS.
+
 ## Prepare and validate
 
 1. Authenticate an AWS CLI profile using short-lived credentials. Check the intended account with `aws sts get-caller-identity`.
 2. In AWS Secrets Manager in Frankfurt, store the Telegram bot token and OpenAI API key as whole plaintext secret values under `just-ai-telegram-bot/telegram-token` and `just-ai-telegram-bot/openai-key`. Use the default Secrets Manager encryption key. The CDK app takes the full secret ARNs.
-3. Choose an OpenAI Responses API model that the API key can access. Install Node.js 22+, npm, Docker, and AWS CLI v2. Run these commands from this directory on a clean checkout.
+3. Choose an OpenAI Responses API model that the API key can access. Install Node.js 24, npm, Git, tar, Docker, and AWS CLI v2. Run these commands from this directory on a clean full-history checkout.
 
 ```sh
 npm ci
@@ -22,7 +24,7 @@ npm run cdk -- diff just-ai-telegram-aws
 
 Pause the current host before starting AWS. If the current host uses a webhook, disable it while preserving pending updates. There should be a single receiver for the bot token. In Telegram, confirm the current bot identity before switching.
 
-The new EFS file system starts empty. Before cutover, decide whether to migrate reminders, saved prompts, language preferences, and chat history. For a compatible Python SQLite source, pause the old poller, make a consistent SQLite backup, and use a one-off authorized task with the same EFS access point to copy it to `/app/data/bot.sqlite3` while `PollerCount=0`. Verify database integrity and expected record counts before starting the poller. A Codex Cloud data export may need conversion to the Python bot's schema.
+The new EFS file system starts empty. To migrate from a compatible Special Edition SQLite source, pause the old poller, make a consistent SQLite backup, and use a one-off authorized task with the same EFS access point to copy it to `/data/bot.sqlite3` while `PollerCount=0`. Verify database integrity and expected record counts before starting the poller. A Codex Cloud data export may need conversion to the Special Edition schema.
 
 Set `OPENAI_MODEL` to your chosen model and run this block after reviewing the diff. For the pre-migration deployment, use `PollerCount=0`, then rerun with `PollerCount=1` after verifying the import.
 
@@ -46,7 +48,7 @@ Verify the ECS service has one running task and review the startup logs. Send `/
 
 ## Trace a deployment
 
-`SourceRepository`, `SourceBranch`, `SourceCommit`, `SourceCommitUrl`, `DeploymentMethod`, and `DeploymentRunUrl` in CloudFormation identify the deployment source. The stack also outputs the ECS cluster, service, task definition, container image, log group, EFS file system, and EFS access point. Compare the task definition and image to the running task in ECS.
+`SourceRepository`, `SourceBranch`, `SourceCommit`, `SourceCommitUrl`, `DeploymentMethod`, and `DeploymentRunUrl` in CloudFormation identify the infrastructure deployment source. `BotSourceCommit` and `BotSourceCommitUrl` identify the bot release. Compare the stack's task definition and image to the running task in ECS.
 
 ## Enable GitHub Actions deployment
 

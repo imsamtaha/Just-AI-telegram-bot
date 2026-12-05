@@ -3,11 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "scripts": {
-    "build": "tsc",
-    "test": "node --test dist/test/*.test.js",
+    "build": "node scripts/stage-bot.mjs && tsc",
+    "test": "node --test dist/test/*.test.js bot-source/server/tests/*.test.mjs && npm --prefix bot-source/cloud test",
     "cdk": "cdk"
   },
   "dependencies": {

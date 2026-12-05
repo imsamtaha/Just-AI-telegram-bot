@@ -27,7 +27,8 @@ test("runs a single poller with no inbound container port", () => {
   });
   template.hasResourceProperties("AWS::ECS::TaskDefinition", {
     ContainerDefinitions: Match.arrayWith([Match.objectLike({
-      Command: ["python", "bot.py"],
+      Command: ["node", "server/bot.mjs"],
+      StopTimeout: 120,
       PortMappings: Match.absent(),
       ReadonlyRootFilesystem: true,
       User: "10001:10001",
@@ -71,5 +72,6 @@ test("records the exact deployment source and the running image reference", () =
   template.hasOutput("DeploymentRunUrl", { Value: runUrl });
   template.hasOutput("BotTaskDefinitionArn", { Value: Match.anyValue() });
   template.hasOutput("BotContainerImage", { Value: Match.anyValue() });
+  template.hasOutput("BotSourceCommit", { Value: "b621cb3a86431574b89fb1540b4db8e620ca6a9d" });
   template.resourceCountIs("AWS::SecretsManager::Secret", 0);
 });
