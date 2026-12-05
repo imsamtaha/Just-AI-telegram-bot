@@ -1,5 +1,5 @@
 import { councilV3Status } from './council_v3.js';
-import { editionPanel, marketSnapshot, BRIEF_INSTRUCTION, briefKeyboard } from './edition.js';
+import { editionPanel, marketSnapshot, BRIEF_INSTRUCTION, briefKeyboard, commandKeyboard } from './edition.js';
 import { requirePrivateChat, topicParams } from './access.js';
 import { parseCommand, toolArgument, arabicHelp, arabicReminderNotice } from './arabic.js';
 import { skills, aliases } from './skills.js';
@@ -13,7 +13,7 @@ export async function send(api, chatId, text, extra={}) {
   if(chunk)await api.sendMessage({chat_id:chatId,text:chunk,...messageParams,...(reply_markup?{reply_markup}:{})});
 }
 const reminderNotice='Cloud reminders are checked when you next message this bot, not at an unattended scheduled time.';
-const help='/council_v3 — v3 research status (no live activation)\n/home — ATLAS Special Edition\n/desk BTC-USD 1h — sourced market snapshot\n/brief BTC-USD 1h — AI explanation of snapshot\n/workspace — private workspace\n/studio — creative skills\n/privacy — data privacy\n/trader — imported trader skill pack\n/skills — AI skills\n/plugins — utilities\n/tradingtools — trading tools\n/remember <fact>\n/memory\n/forget\n/followup 30m <text>\n/followups\n/cancel <id>\n/atlas\nPrivate chats retain six turns and 20 notes in cloud storage; context is sent to your AI provider.\n'+reminderNotice;
+const help='/council_v3 — v3 research status (no live activation)\n/home — ATLAS Special Edition\n/menu — show quick command buttons\n/desk BTC-USD 1h — sourced market snapshot\n/brief BTC-USD 1h — AI explanation of snapshot\n/workspace — private workspace\n/studio — creative skills\n/privacy — data privacy\n/trader — imported trader skill pack\n/skills — AI skills\n/plugins — utilities\n/tradingtools — trading tools\n/remember <fact>\n/memory\n/forget\n/followup 30m <text>\n/followups\n/cancel <id>\n/atlas\nPrivate chats retain six turns and 20 notes in cloud storage; context is sent to your AI provider.\n'+reminderNotice;
 export function createHandler({api,store,fetch,config,now=Date.now}) {
   const reminderNoticeText=config.automaticReminders?'Automatic reminders are checked every five seconds while the service runs. After your reminder session expires, send a new message to resume.':reminderNotice;
   const reminderNoticeArabic=config.automaticReminders?'التذكير بينبعت تلقائياً والخدمة شغّالة. إذا انتهت جلسة التذكيرات، ابعت رسالة جديدة لتكفّي.':arabicReminderNotice;
@@ -35,7 +35,7 @@ export function createHandler({api,store,fetch,config,now=Date.now}) {
       if(await store.seen(id))return;
       const [,raw,originalArgument='']=text.match(/^(\S+)(?:\s+([\s\S]*))?$/);
       const {command,arabic:arabicCommand}=parseCommand(raw);
-      const arabic=arabicCommand || (command==='/start' && /^ar(?:-|$)/i.test(message.from?.language_code ?? ''));
+      const arabic=arabicCommand || (['/start','/menu'].includes(command) && /^ar(?:-|$)/i.test(message.from?.language_code ?? ''));
       const argument=toolArgument(command,originalArgument);
       const local=(en,ar)=>arabic?ar:en;
       if(!await requirePrivateChat({message,command,arabic,api,store,now:now()})){
@@ -47,6 +47,19 @@ export function createHandler({api,store,fetch,config,now=Date.now}) {
           if(r.status!=='pending'||r.due>now()||!await store.claim(owner,r.id))continue;
           try {await send(api,chatId,local('Follow-up: ','متابعة: ')+r.content);await store.complete(owner,r.id);}
           catch {await store.failed(owner,r.id);}
+        }
+      }
+      if (command==='/start' || command==='/menu') {
+        try {
+          await respond(local('Tap a command below or type a message.',
+            'اختار أمر من تحت أو ابعت رسالتك.'),commandKeyboard(arabic));
+        } catch (error) {
+          if (command==='/menu') throw error;
+          console.warn('Telegram reply keyboard could not be shown');
+        }
+        if (command==='/menu') {
+          await store.mark(id,owner);
+          return;
         }
       }
       let reply,replyMarkup;

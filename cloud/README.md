@@ -181,7 +181,7 @@ default; an existing environment override still takes precedence.
 
 ## Starting a private chat
 
-Open `@JustAI_chatbot` and send `/start` or a message. The bot uses the Telegram
+Open `@JustAI_chatbot` and send `/start` or a message. Send `/menu` to reopen the quick command keyboard. The bot uses the Telegram
 sender identity to keep each user's private workspace separate. Groups get a
 link to the private chat. See [Telegram chat access](docs/consumer-login.md) for
 privacy, reminder behavior, and update steps.
