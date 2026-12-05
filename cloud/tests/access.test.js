@@ -85,11 +85,35 @@ test('private topic buttons work without an update envelope and reply in the top
   assert.equal(h.messages.at(-1).message_thread_id,13);
   assert.deepEqual(h.acks.at(-1),{callback_query_id:'studio'});
 
+  const responses = h.messages.length;
   await callback(studio,{update:{update_id:100}});
-  assert.equal(h.messages.length,2);
+  assert.equal(h.messages.length,responses);
   await callback({...studio,id:'privacy',data:'justai_privacy'});
   assert.match(h.messages.at(-1).text,/private one-to-one/);
   assert.equal(h.messages.at(-1).message_thread_id,13);
+});
+
+test('quick buttons send normal commands in either language',async()=>{
+  const h=harness();
+  const msg=h.message('/start');
+  msg.is_topic_message=true;msg.message_thread_id=99;
+  await h.handler(msg);
+  const keyboard=h.messages.at(-2);
+  assert.equal(keyboard.message_thread_id,99);
+  assert.ok(keyboard.reply_markup.keyboard.flat().some(button=>button.text==='/workspace'));
+  assert.ok(h.messages.at(-1).reply_markup.inline_keyboard);
+  await h.handler(h.message('/قائمة'));
+  assert.ok(h.messages.at(-1).reply_markup.keyboard.flat().some(button=>button.text==='/مساحتي'));
+  assert.equal(h.aiCalls(),0);
+});
+
+test('an expired callback acknowledgement does not block a verified action',async()=>{
+  const h=harness();
+  h.api.answerCallbackQuery=async()=>{throw new Error('Expired');};
+  const callback=createCallbackHandler({api:h.api,handleMessage:h.handler});
+  await callback({id:'q',data:'ed_workspace',from:{id:7},message:{message_id:40,chat:{id:7,type:'private'}}});
+  assert.match(h.messages.at(-1).text,/YOUR PRIVATE WORKSPACE/);
+  assert.equal(h.aiCalls(),0);
 });
 
 test('forged, group, inline and unknown callbacks cannot access owner data',async()=>{

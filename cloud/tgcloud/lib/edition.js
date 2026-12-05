@@ -40,6 +40,13 @@ export function editionPanel(kind,arabic=false,{name='',notes=0,followups=0,auto
   }
   return {text,reply_markup:{inline_keyboard:rows}};
 }
+export function commandKeyboard(arabic) {
+  const commands = arabic
+    ? [['/مكتب_السوق','/موجز','/مجلس_٣'],['/استوديو','/مساحتي'],['/اطلس','/مساعدة']]
+    : [['/desk','/brief','/council_v3'],['/studio','/workspace'],['/atlas','/help']];
+  return {keyboard:commands.map(row=>row.map(text=>({text}))),resize_keyboard:true};
+}
+
 export function briefKeyboard(arabic){return {inline_keyboard:[
   [button('home',arabic?'الرئيسية':'Home',arabic)],
 ]};}

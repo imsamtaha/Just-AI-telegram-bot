@@ -37,7 +37,7 @@ const commands = [
 export function normalizeCommand(text){
   return text.split('@')[0].normalize('NFC').toLowerCase().replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا');
 }
-const editionCommands=[['مجلس_٣','council_v3','حالة بحث v3، بلا تنفيذ صفقات'],['الرئيسية','home','مساحتك بالنسخة الخاصة'],['مكتب_السوق','desk','لقطة سعر ومؤشرات: /مكتب_السوق BTC-USD 1h'],['موجز','brief','تفسير AI لبيانات السوق'],['مساحتي','workspace','ملخّص ملاحظاتك ومتابعاتك'],['استوديو','studio','مهارات الإبداع'],['خصوصية','privacy','كيف بتنحفظ بياناتك']];
+const editionCommands=[['مجلس_٣','council_v3','حالة بحث v3، بلا تنفيذ صفقات'],['الرئيسية','home','مساحتك بالنسخة الخاصة'],['مكتب_السوق','desk','لقطة سعر ومؤشرات: /مكتب_السوق BTC-USD 1h'],['موجز','brief','تفسير AI لبيانات السوق'],['مساحتي','workspace','ملخّص ملاحظاتك ومتابعاتك'],['استوديو','studio','مهارات الإبداع'],['قائمة','menu','أظهر أزرار الأوامر'], ['خصوصية','privacy','كيف بتنحفظ بياناتك']];
 export const arabicAliases = Object.fromEntries([...commands,...editionCommands].map(([ar,en])=>[normalizeCommand('/'+ar),'/'+en]));
 Object.assign(arabicAliases,{'/login':'/home','/دخول':'/home','/خروج':'/logout','/مجلس_3':'/council_v3','/مجلس_٣':'/council_v3','/الرئيسية':'/home','/نسخة_خاصة':'/edition','/استوديو':'/studio','/مساحتي':'/workspace','/مكتب_السوق':'/desk','/موجز':'/brief','/تذكر':'/remember','/تذكير':'/followup','/الذاكرة':'/memory','/اوامر':'/help'});
 export function parseCommand(raw){
