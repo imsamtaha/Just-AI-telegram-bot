@@ -12,10 +12,14 @@ ALIASES = {
     "ذكّرني": "/followup", "تذكيرات": "/followups", "إلغاء": "/cancel",
 }
 
+# Inline callbacks are handled explicitly by bot.handle_update; labels remain
+# ordinary user-facing text and callback payloads are stable command routes.
 LANGUAGE_BUTTONS = {
-    "keyboard": [[{"text": "لبناني"}, {"text": "English"}]],
-    "resize_keyboard": True,
-    "one_time_keyboard": True,
+    "inline_keyboard": [
+        [{"text": "🇱🇧 لبناني", "callback_data": "cmd:/ar"}, {"text": "🇬🇧 English", "callback_data": "cmd:/en"}],
+        [{"text": "📖 Help", "callback_data": "cmd:/help"}, {"text": "🎨 Creative", "callback_data": "cmd:/creative"}],
+        [{"text": "🧭 Open ATLAS", "url": "https://justai-atlas.online/"}],
+    ]
 }
 
 PRIVATE_COMMANDS = (

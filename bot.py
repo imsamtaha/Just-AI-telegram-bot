@@ -18,6 +18,8 @@ from claude_client import create_claude_response
 
 
 TELEGRAM_MESSAGE_LIMIT = 4096
+TELEGRAM_ALLOWED_UPDATES = ["message", "edited_message", "callback_query"]
+CALLBACK_COMMANDS = {"/ar", "/en", "/help", "/creative", "/atlas", "/coding", "/personal"}
 ATLAS_DASHBOARD_LABEL = "Open ATLAS dashboard"
 
 ASSISTANCE_MODES = {
@@ -101,6 +103,28 @@ def is_atlas_command(text: str) -> bool:
 
 
 async def handle_update(session: aiohttp.ClientSession, config: BotConfig, update: dict[str, Any], memory: Memory | None = None) -> None:
+    callback = update.get("callback_query")
+    if callback:
+        callback_id = callback.get("id")
+        data = callback.get("data", "")
+        message = callback.get("message") or {}
+        chat = message.get("chat") or {}
+        command = data[4:] if isinstance(data, str) and data.startswith("cmd:") else ""
+        if callback_id:
+            async with session.post(
+                f"{config.telegram_api_base}/answerCallbackQuery",
+                json={"callback_query_id": callback_id},
+            ) as response:
+                response.raise_for_status()
+        if command not in CALLBACK_COMMANDS or not chat.get("id"):
+            return
+        await handle_update(
+            session, config,
+            {"message": {"chat": chat, "text": command}},
+            memory,
+        )
+        return
+
     message = update.get("message") or update.get("edited_message")
     if not message or "text" not in message:
         return
@@ -340,7 +364,7 @@ async def poll_updates(config: BotConfig, memory: Memory | None = None) -> None:
 async def polling_loop(session, config, memory):
     offset = memory.offset() if memory else None
     while True:
-        params: dict[str, Any] = {"timeout": config.poll_timeout, "allowed_updates": ["message", "edited_message"]}
+        params: dict[str, Any] = {"timeout": config.poll_timeout, "allowed_updates": TELEGRAM_ALLOWED_UPDATES}
         if offset is not None:
             params["offset"] = offset
 
@@ -364,7 +388,7 @@ async def polling_loop(session, config, memory):
         chats: dict[int, list[dict[str, Any]]] = {}
         for update in payload.get("result", []):
             offset = update["update_id"] + 1
-            message = update.get("message") or update.get("edited_message") or {}
+            message = update.get("message") or update.get("edited_message") or update.get("callback_query", {}).get("message") or {}
             chat_id = message.get("chat", {}).get("id", 0)
             chats.setdefault(chat_id, []).append(update)
         limit = asyncio.Semaphore(8)
