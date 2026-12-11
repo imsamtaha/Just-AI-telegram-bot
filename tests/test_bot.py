@@ -348,3 +348,42 @@ def test_register_start_as_first_private_command_in_both_languages():
         assert payload["scope"] == {"type": "all_private_chats"}
         assert payload["commands"][0]["command"] == "start"
         assert "plugins" not in {row["command"] for row in payload["commands"]}
+
+
+def test_start_exposes_working_inline_menu_buttons():
+    session = FakeSession()
+    config = BotConfig("key", "model", "Base", "token", 30)
+    update = {"message": {"chat": {"id": 123, "type": "private"}, "text": "/start"}}
+
+    asyncio.run(handle_update(session, config, update))
+
+    markup = session.payload["reply_markup"]
+    buttons = [button for row in markup["inline_keyboard"] for button in row]
+    assert {button["callback_data"] for button in buttons if "callback_data" in button} >= {
+        "cmd:/ar", "cmd:/en", "cmd:/help", "cmd:/creative"
+    }
+    assert any(button.get("url") == DEFAULT_ATLAS_DASHBOARD_URL for button in buttons)
+
+
+def test_callback_query_answers_and_routes_language_button():
+    session = FakeSession()
+    config = BotConfig("key", "model", "Base", "token", 30)
+    update = {
+        "callback_query": {
+            "id": "callback-123",
+            "data": "cmd:/ar",
+            "message": {"chat": {"id": 123, "type": "private"}},
+        }
+    }
+
+    asyncio.run(handle_update(session, config, update))
+
+    assert [url.rsplit("/", 1)[-1] for url in session.urls] == ["answerCallbackQuery", "sendMessage"]
+    assert session.payloads[0] == {"callback_query_id": "callback-123"}
+    assert "يا هلا" in session.payloads[1]["text"]
+
+
+def test_polling_requests_callback_query_updates():
+    from bot import TELEGRAM_ALLOWED_UPDATES
+
+    assert "callback_query" in TELEGRAM_ALLOWED_UPDATES
