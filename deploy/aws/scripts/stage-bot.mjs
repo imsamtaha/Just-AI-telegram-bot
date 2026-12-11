@@ -21,3 +21,18 @@ if (storage.split(wal).length !== 2) {
 // SQLite's WAL mode does not support network file systems.
 writeFileSync(storagePath, storage.replace(wal, "PRAGMA journal_mode=DELETE;"));
 writeFileSync(resolve(destination, ".dockerignore"), "**/tests\n**/docs\n**/.env*\n**/node_modules\n");
+
+const botPath = resolve(destination, "server/bot.mjs");
+const bot = readFileSync(botPath, "utf8");
+const pollingCatch = "console.warn('Telegram polling interrupted; retrying.');await wait(5000);";
+const diagnosticCatch = `const retryAfter = Number.isFinite(e?.retryAfter) ? Math.max(1, Math.min(e.retryAfter, 60)) : 0;
+        const details = { name: e?.name || "Error" };
+        if (Number.isInteger(e?.code)) details.telegramCode = e.code;
+        if (retryAfter) details.retryAfterSeconds = retryAfter;
+        if (typeof e?.message === "string") details.message = e.message.slice(0, 160);
+        console.warn("Telegram polling interrupted; retrying.", JSON.stringify(details));
+        await wait(retryAfter ? retryAfter * 1000 : 5000);`;
+if (bot.split(pollingCatch).length !== 2) {
+  throw new Error("Expected exactly one Telegram polling retry handler in the pinned bot release.");
+}
+writeFileSync(botPath, bot.replace(pollingCatch, diagnosticCatch));
