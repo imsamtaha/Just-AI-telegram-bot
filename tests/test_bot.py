@@ -45,12 +45,14 @@ class FakeResponse:
 class FakeSession:
     def __init__(self) -> None:
         self.payloads = []
+        self.urls = []
         self.payload = None
         self.url = None
         self.response = FakeResponse()
 
     def post(self, url, json, **kwargs):
         self.url = url
+        self.urls.append(url)
         self.payload = json
         self.payloads.append(json)
         return self.response
@@ -316,7 +318,7 @@ def test_private_welcome_only_once_after_restart(tmp_path, monkeypatch, first_me
 
     memory = Memory(path)
     send(first_message)
-    assert sum("keyboard" in payload.get("reply_markup", {}) for payload in session.payloads) == 1
+    assert sum("inline_keyboard" in payload.get("reply_markup", {}) for payload in session.payloads) == 1
     assert len(session.payloads) == (2 if first_message == "kifak" else 1)
     if first_message == "kifak":
         assert session.payloads[-1]["text"] == "AI reply"
