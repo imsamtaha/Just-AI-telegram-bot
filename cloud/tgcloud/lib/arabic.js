@@ -7,7 +7,7 @@ const commands = [
   ['ذاكرة','memory','شوف ملاحظاتك'],['انسى','forget','امسح الملاحظات وسياق الحديث'],
   ['ذكرني','followup','متابعة: /ذكرني ٣٠د راجع الخطة'],
   ['متابعات','followups','شوف المتابعات'],['الغاء','cancel','إلغاء متابعة: /الغاء ١'],
-  ['اطلس','atlas','افتح لوحة ATLAS'],
+  ['اطلس','atlas','افتح لوحة درع النمر'],
   ['احسب','calc','حساب: /احسب ٢٥٠٠*٠٫٠٢'],['وقت','time','الوقت: /وقت Asia/Beirut'],
   ['طقس','weather','الطقس: /طقس بيروت'],['سعر','quote','سعر كريبتو: /سعر BTC-USD'],
   ['مؤشرات','technical','مؤشرات: /مؤشرات BTC-USD 1h'],
@@ -37,9 +37,9 @@ const commands = [
 export function normalizeCommand(text){
   return text.split('@')[0].normalize('NFC').toLowerCase().replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا');
 }
-const loginCommands=[['الرئيسية','home','مساحتك بالنسخة الخاصة'],['مكتب_السوق','desk','لقطة سعر ومؤشرات: /مكتب_السوق BTC-USD 1h'],['موجز','brief','تفسير AI لبيانات السوق'],['مساحتي','workspace','ملخّص ملاحظاتك ومتابعاتك'],['استوديو','studio','مهارات الإبداع'],['دخول','login','سجّل دخولك بحساب تلغرام'],['خروج','logout','أنهي جلسة البوت'],['خصوصية','privacy','كيف بتنحفظ بياناتك']];
-export const arabicAliases = Object.fromEntries([...commands,...loginCommands].map(([ar,en])=>[normalizeCommand('/'+ar),'/'+en]));
-Object.assign(arabicAliases,{'/الرئيسية':'/home','/نسخة_خاصة':'/edition','/استوديو':'/studio','/مساحتي':'/workspace','/مكتب_السوق':'/desk','/موجز':'/brief','/تذكر':'/remember','/تذكير':'/followup','/الذاكرة':'/memory','/اوامر':'/help'});
+const editionCommands=[['مجلس_٣','council_v3','حالة بحث v3، بلا تنفيذ صفقات'],['الرئيسية','home','مساحتك بالنسخة الخاصة'],['مكتب_السوق','desk','لقطة سعر ومؤشرات: /مكتب_السوق BTC-USD 1h'],['موجز','brief','تفسير AI لبيانات السوق'],['مساحتي','workspace','ملخّص ملاحظاتك ومتابعاتك'],['استوديو','studio','مهارات الإبداع'],['قائمة','menu','أظهر أزرار الأوامر'], ['خصوصية','privacy','كيف بتنحفظ بياناتك']];
+export const arabicAliases = Object.fromEntries([...commands,...editionCommands].map(([ar,en])=>[normalizeCommand('/'+ar),'/'+en]));
+Object.assign(arabicAliases,{'/login':'/home','/دخول':'/home','/خروج':'/logout','/مجلس_3':'/council_v3','/مجلس_٣':'/council_v3','/الرئيسية':'/home','/نسخة_خاصة':'/edition','/استوديو':'/studio','/مساحتي':'/workspace','/مكتب_السوق':'/desk','/موجز':'/brief','/تذكر':'/remember','/تذكير':'/followup','/الذاكرة':'/memory','/اوامر':'/help'});
 export function parseCommand(raw){
   const normalized=normalizeCommand(raw);
   return {command:arabicAliases[normalized]||normalized,arabic:/[\u0600-\u06ff]/.test(raw.split('@')[0])};
@@ -53,15 +53,15 @@ export function toolArgument(command,text){
   if(command==='/followup')return text.replace(/^(\S+)(?=\s)/,delay=>numbers(delay).replace(/د$/,'m').replace(/س$/,'h').replace(/ي$/,'d'));
   return text;
 }
-export function arabicHelp(group='help'){
+export function arabicHelp(group='help',automaticReminders=false){
   let subset=commands;
   if(group==='trader')subset=commands.filter(([,en])=>en.startsWith('trader_'));
   else if(group==='skills')subset=commands.slice(20);
   else if(group==='tools')subset=commands.slice(13,20);
-  else subset=[...loginCommands,...commands.slice(0,20)];
+  else subset=[...editionCommands,...commands.slice(0,20)];
   return 'فيك تكتب هالأوامر بالعربي أو تستعمل مقابلها بالإنكليزي:\n'+
     subset.map(([ar,en,desc])=>`/${ar} — /${en}\n${desc}`).join('\n')+
-    '\n\nبالتذكير: د=دقيقة، س=ساعة، ي=يوم. المتابعات بتنراجع بس وقت تبعت رسالة جديدة، مش تلقائياً وإنت غايب.'+
+    (automaticReminders?'\n\nبالتذكير: د=دقيقة، س=ساعة، ي=يوم. التذكير تلقائي والخدمة شغّالة. إذا انتهت جلسة التذكيرات، ابعت رسالة جديدة لتكفّي.':'\n\nبالتذكير: د=دقيقة، س=ساعة، ي=يوم. المتابعات بتنراجع بس وقت تبعت رسالة جديدة، مش تلقائياً وإنت غايب.')+
     '\nالذاكرة للخاص وبتنحفظ بالسحابة؛ سياق الحديث بينبعت لمزوّد الذكاء الاصطناعي. مهارات المتداول بتحلّل النص اللي بتعطيها ياه، بلا جلب أخبار/ملفات أو تنفيذ صفقات.';
 }
 export const arabicReminderNotice='المتابعة محفوظة، بس رح نتفقّدها وقت تبعت رسالة جديدة للبوت؛ ما في إرسال تلقائي بموعد محدّد وإنت غايب.';

@@ -36,8 +36,8 @@ test('bilingual panels have bounded known callbacks and no unsupported actions',
     }
   }
 });
-test('login exposes special edition actions and home is personalized without AI',async()=>{
-  const h=harness({logged:false});await h.run('/login');
+test('start exposes special edition actions and home is personalized without AI',async()=>{
+  const h=harness({logged:false});await h.run('/start');
   assert.match(h.sent.at(-1).text,/SPECIAL EDITION/);assert.ok(h.sent.at(-1).reply_markup);
   await h.run('/home');assert.match(h.sent.at(-1).text,/Welcome, Sam/);assert.equal(h.aiCalls(),0);
 });
@@ -59,10 +59,10 @@ test('workspace is scoped and blank skill does not spend an AI request',async()=
   const h=harness();await h.run('/workspace');assert.equal(h.privateOwner(),'7');assert.match(h.sent.at(-1).text,/Saved notes: 1/);
   await h.run('/writer');assert.match(h.sent.at(-1).text,/followed by your request/);assert.equal(h.aiCalls(),0);
 });
-test('edition buttons route through the private login gate',async()=>{
+test('verified private-chat edition buttons work without a sign-in step',async()=>{
   const h=harness({logged:false}),callback=createCallbackHandler({api:h.api,handleMessage:h.handler});
-  await callback({id:'q',data:'ed_brief_ar',from:{id:7},message:{message_id:50,chat:{id:7,type:'private'}}},{update:{update_id:200}});
-  assert.equal(h.requests.length,0);assert.match(h.sent.at(-1).text,/سجّل دخول/);
+  await callback({id:'q',data:'ed_workspace_ar',from:{id:7},message:{message_id:50,chat:{id:7,type:'private'}}},{update:{update_id:200}});
+  assert.equal(h.requests.length,0);assert.match(h.sent.at(-1).text,/مساحتك الخاصة/);assert.equal(h.privateOwner(),'7');
 });
 test('Arabic home and market desk commands work',async()=>{
   const h=harness();await h.run('/الرئيسية');assert.match(h.sent.at(-1).text,/أهلا/);
