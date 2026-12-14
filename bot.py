@@ -72,7 +72,8 @@ async def send_message(
         for attempt in range(3):
             try:
                 async with session.post(f"{config.telegram_api_base}/sendMessage", json=payload) as response:
-                    if response.status == 429:
+                    status = getattr(response, "status", 200)
+                    if status == 429:
                         try:
                             details = await response.json()
                             delay = float((details.get("parameters") or {}).get("retry_after", 1))
@@ -82,7 +83,7 @@ async def send_message(
                             await asyncio.sleep(min(max(delay, 0), 30))
                             continue
                     response.raise_for_status()
-                    if response.status < 500:
+                    if status < 500:
                         break
             except (aiohttp.ClientError, asyncio.TimeoutError):
                 if attempt == 2:
