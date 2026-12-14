@@ -69,8 +69,26 @@ async def send_message(
         payload: dict[str, Any] = {"chat_id": chat_id, "text": chunk, "link_preview_options": {"is_disabled": True}}
         if index == 0 and reply_markup is not None:
             payload["reply_markup"] = reply_markup
-        async with session.post(f"{config.telegram_api_base}/sendMessage", json=payload) as response:
-            response.raise_for_status()
+        for attempt in range(3):
+            try:
+                async with session.post(f"{config.telegram_api_base}/sendMessage", json=payload) as response:
+                    if response.status == 429:
+                        try:
+                            details = await response.json()
+                            delay = float((details.get("parameters") or {}).get("retry_after", 1))
+                        except (aiohttp.ContentTypeError, ValueError, TypeError):
+                            delay = 1
+                        if attempt < 2:
+                            await asyncio.sleep(min(max(delay, 0), 30))
+                            continue
+                    response.raise_for_status()
+                    if response.status < 500:
+                        break
+            except (aiohttp.ClientError, asyncio.TimeoutError):
+                if attempt == 2:
+                    raise
+            if attempt < 2:
+                await asyncio.sleep(min(0.5 * (2**attempt), 5))
 
 
 async def register_private_commands(session: aiohttp.ClientSession, config: BotConfig) -> None:
@@ -385,23 +403,34 @@ async def polling_loop(session, config, memory):
             continue
 
         # Different chats progress concurrently; each chat retains message order.
+        updates = payload.get("result", [])
         chats: dict[int, list[dict[str, Any]]] = {}
-        for update in payload.get("result", []):
-            offset = update["update_id"] + 1
+        for update in updates:
             message = update.get("message") or update.get("edited_message") or update.get("callback_query", {}).get("message") or {}
             chat_id = message.get("chat", {}).get("id", 0)
             chats.setdefault(chat_id, []).append(update)
+        successful_updates: set[int] = set()
         limit = asyncio.Semaphore(8)
 
-        async def process_chat(updates: list[dict[str, Any]]) -> None:
+        async def process_chat(chat_updates: list[dict[str, Any]]) -> None:
             async with limit:
-                for update in updates:
+                for update in chat_updates:
                     try:
                         await handle_update(session, config, update, memory)
                     except Exception:
                         LOGGER.error("Update delivery failed: %s", update.get("update_id"))
+                        break
+                    successful_updates.add(update["update_id"])
 
-        await asyncio.gather(*(process_chat(updates) for updates in chats.values()))
+        await asyncio.gather(*(process_chat(chat_updates) for chat_updates in chats.values()))
+
+        # Advance only through the contiguous successfully handled prefix. Telegram
+        # treats the next getUpdates offset as acknowledgement for earlier updates.
+        for update in updates:
+            update_id = update["update_id"]
+            if update_id not in successful_updates:
+                break
+            offset = update_id + 1
         if memory and offset is not None:
             memory.set_offset(offset)
 
